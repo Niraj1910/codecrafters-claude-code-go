@@ -96,7 +96,7 @@ func main() {
 		}
 
 		fmt.Println(string(raw))
-		os.Exit(1)
+		os.Exit(0)
 	}
 
 	fmt.Print(resp.Choices[0].Message.Content)
