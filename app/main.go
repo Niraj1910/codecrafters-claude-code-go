@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/openai/openai-go/v3"
@@ -71,6 +73,31 @@ func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
 
-	// TODO: Uncomment the line below to pass the first stage
+	// Executing 'Read' tool when a tool_calls [] detected
+	// step 1: extract the first tool call
+	toolCalls := resp.Choices[0].Message.ToolCalls
+	firstToolCall := toolCalls[0]
+
+	// step 2: parse the function name to determine which tool to execute
+	fnName := firstToolCall.Function.Name
+
+	// step 3: parse the function args as JSON string to get the parameters
+	var args struct {
+		FilePath string `json:"file_path"`
+	}
+
+	json.Unmarshal([]byte(firstToolCall.Function.Arguments), &args)
+
+	// step 4: execute the tool which is 'Read'
+	if fnName == "Read" {
+		raw, err := os.ReadFile(args.FilePath)
+		if err != nil {
+			log.Fatalln(err)
+		}
+
+		fmt.Println(string(raw))
+		os.Exit(1)
+	}
+
 	fmt.Print(resp.Choices[0].Message.Content)
 }
