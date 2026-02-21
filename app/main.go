@@ -73,31 +73,35 @@ func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
 
-	// Executing 'Read' tool when a tool_calls [] detected
+	// Executing 'Read' tool when a tool_calls [] > 0 detected
 	// step 1: extract the first tool call
 	toolCalls := resp.Choices[0].Message.ToolCalls
-	firstToolCall := toolCalls[0]
+	if len(toolCalls) > 0 {
 
-	// step 2: parse the function name to determine which tool to execute
-	fnName := firstToolCall.Function.Name
+		firstToolCall := toolCalls[0]
 
-	// step 3: parse the function args as JSON string to get the parameters
-	var args struct {
-		FilePath string `json:"file_path"`
-	}
+		// step 2: parse the function name to determine which tool to execute
+		fnName := firstToolCall.Function.Name
 
-	json.Unmarshal([]byte(firstToolCall.Function.Arguments), &args)
-
-	// step 4: execute the tool which is 'Read'
-	if fnName == "Read" {
-		raw, err := os.ReadFile(args.FilePath)
-		if err != nil {
-			log.Fatalln(err)
+		// step 3: parse the function args as JSON string to get the parameters
+		var args struct {
+			FilePath string `json:"file_path"`
 		}
 
-		fmt.Println(string(raw))
-		os.Exit(0)
+		json.Unmarshal([]byte(firstToolCall.Function.Arguments), &args)
+
+		// step 4: execute the tool which is 'Read'
+		if fnName == "Read" {
+			raw, err := os.ReadFile(args.FilePath)
+			if err != nil {
+				log.Fatalln(err)
+			}
+
+			fmt.Println(string(raw))
+			os.Exit(0)
+		}
+	} else {
+		fmt.Print(resp.Choices[0].Message.Content)
 	}
 
-	fmt.Print(resp.Choices[0].Message.Content)
 }
