@@ -150,7 +150,7 @@ func WriteTool(fnArgs string) string {
 
 	json.Unmarshal([]byte(fnArgs), &args)
 
-	err := os.WriteFile(args.FilePath, []byte(args.Content), os.FileMode(os.O_TRUNC)|os.FileMode(os.O_WRONLY)|os.FileMode(os.O_RDONLY))
+	err := os.WriteFile(args.FilePath, []byte(args.Content), 0644)
 
 	if err != nil {
 		return fmt.Sprintf("Error writing file: %v", err)
