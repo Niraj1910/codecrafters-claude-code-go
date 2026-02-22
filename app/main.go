@@ -41,21 +41,21 @@ func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
 	fmt.Fprintln(os.Stderr, "Logs from your program will appear here!")
 
-	var conversation []Message
+	conversation := []openai.ChatCompletionMessageParamUnion{
+		{
+			OfUser: &openai.ChatCompletionUserMessageParam{
+				Content: openai.ChatCompletionUserMessageParamContentUnion{
+					OfString: openai.String(prompt),
+				},
+			},
+		},
+	}
 
 	for {
 		resp, err := client.Chat.Completions.New(context.Background(),
 			openai.ChatCompletionNewParams{
-				Model: "anthropic/claude-haiku-4.5",
-				Messages: []openai.ChatCompletionMessageParamUnion{
-					{
-						OfUser: &openai.ChatCompletionUserMessageParam{
-							Content: openai.ChatCompletionUserMessageParamContentUnion{
-								OfString: openai.String(prompt),
-							},
-						},
-					},
-				},
+				Model:    "anthropic/claude-haiku-4.5",
+				Messages: conversation,
 				Tools: []openai.ChatCompletionToolUnionParam{
 					openai.ChatCompletionFunctionTool(openai.FunctionDefinitionParam{
 						Name:        "Read",
@@ -68,7 +68,7 @@ func main() {
 									"description": "The path to the file to read",
 								},
 							},
-							"required": []string{"filepath"},
+							"required": []string{"file_path"},
 						},
 					}),
 				},
@@ -82,22 +82,36 @@ func main() {
 			panic("No choices in response")
 		}
 
-		conversation = append(conversation, Message{Role: string(resp.Choices[0].Message.Role), Content: resp.Choices[0].Message.Content})
+		assistantMsg := resp.Choices[0].Message
+		conversation = append(conversation, openai.ChatCompletionMessageParamUnion{
+			OfAssistant: &openai.ChatCompletionAssistantMessageParam{
+				Content: openai.ChatCompletionAssistantMessageParamContentUnion{
+					OfString: openai.String(assistantMsg.Content),
+				},
+				ToolCalls: assistantMsg.ToAssistantMessageParam().ToolCalls,
+			},
+		})
 
-		toolCalls := resp.Choices[0].Message.ToolCalls
+		toolCalls := assistantMsg.ToolCalls
 		if len(toolCalls) > 0 {
 			ExecTool(toolCalls, &conversation)
 		} else {
 			break
 		}
 	}
+	if len(conversation) > 0 {
+		lastMsg := conversation[len(conversation)-1].OfAssistant
+		if lastMsg != nil {
+			if lastMsg.Content.OfString.Valid() {
 
-	fmt.Println("conversation -> ", conversation)
+				fmt.Print(lastMsg.Content.OfString.Value)
+			}
+		}
+	}
 
-	fmt.Println(conversation[len(conversation)-1].Content)
 }
 
-func ExecTool(toolCalls []openai.ChatCompletionMessageToolCallUnion, conversation *[]Message) {
+func ExecTool(toolCalls []openai.ChatCompletionMessageToolCallUnion, conversation *[]openai.ChatCompletionMessageParamUnion) {
 
 	for _, tool := range toolCalls {
 		toolFn := tool.Function
@@ -105,7 +119,14 @@ func ExecTool(toolCalls []openai.ChatCompletionMessageToolCallUnion, conversatio
 		switch toolFn.Name {
 		case "Read":
 			content := ReadTool(toolFn.Arguments)
-			*conversation = append(*conversation, Message{Role: "tool", Content: content})
+			*conversation = append(*conversation, openai.ChatCompletionMessageParamUnion{
+				OfTool: &openai.ChatCompletionToolMessageParam{
+					ToolCallID: tool.ID,
+					Content: openai.ChatCompletionToolMessageParamContentUnion{
+						OfString: openai.String(content),
+					},
+				},
+			})
 		}
 	}
 }
