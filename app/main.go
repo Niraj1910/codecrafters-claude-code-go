@@ -177,7 +177,7 @@ func WriteTool(fnArgs string) string {
 			fmt.Printf("Error creating directory: %v", err)
 		}
 	}
-	err := os.WriteFile(dir, []byte(args.Content), 0644)
+	err := os.WriteFile(args.FilePath, []byte(args.Content), 0644)
 
 	if err != nil {
 		return fmt.Sprintf("Error writing file: %v", err)
