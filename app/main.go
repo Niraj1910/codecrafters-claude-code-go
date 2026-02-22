@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/openai/openai-go/v3"
@@ -90,6 +91,20 @@ func main() {
 							"required": []string{"file_path", "content"},
 						},
 					}),
+					openai.ChatCompletionFunctionTool(openai.FunctionDefinitionParam{
+						Name:        "Bash",
+						Description: openai.String("Execute a shell command"),
+						Parameters: openai.FunctionParameters{
+							"type": "object",
+							"properties": map[string]any{
+								"command": map[string]any{
+									"type":        "string",
+									"description": "The command to execute",
+								},
+							},
+							"required": []string{"command"},
+						},
+					}),
 				},
 			},
 		)
@@ -135,29 +150,45 @@ func ExecTool(toolCalls []openai.ChatCompletionMessageToolCallUnion, conversatio
 	for _, tool := range toolCalls {
 		toolFn := tool.Function
 
+		var content string
+
 		switch toolFn.Name {
 		case "Read":
-			content := ReadTool(toolFn.Arguments)
-			*conversation = append(*conversation, openai.ChatCompletionMessageParamUnion{
-				OfTool: &openai.ChatCompletionToolMessageParam{
-					ToolCallID: tool.ID,
-					Content: openai.ChatCompletionToolMessageParamContentUnion{
-						OfString: openai.String(content),
-					},
-				},
-			})
+			content = ReadTool(toolFn.Arguments)
+
 		case "Write":
-			content := WriteTool(toolFn.Arguments)
-			*conversation = append(*conversation, openai.ChatCompletionMessageParamUnion{
-				OfTool: &openai.ChatCompletionToolMessageParam{
-					ToolCallID: tool.ID,
-					Content: openai.ChatCompletionToolMessageParamContentUnion{
-						OfString: openai.String(content),
-					},
-				},
-			})
+			content = WriteTool(toolFn.Arguments)
+
+		case "Bash":
+			content = BashTool(toolFn.Arguments)
 		}
+
+		*conversation = append(*conversation, openai.ChatCompletionMessageParamUnion{
+			OfTool: &openai.ChatCompletionToolMessageParam{
+				ToolCallID: tool.ID,
+				Content: openai.ChatCompletionToolMessageParamContentUnion{
+					OfString: openai.String(content),
+				},
+			},
+		})
 	}
+}
+
+func BashTool(fnArgs string) string {
+	var args struct {
+		Command string `json:"command"`
+	}
+
+	if err := json.Unmarshal([]byte(fnArgs), &args); err != nil {
+		fmt.Printf("Error parsing arguments: %v", err)
+	}
+
+	cmd := exec.Command("bash", "-c", args.Command)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return err.Error()
+	}
+	return string(output)
 }
 
 func WriteTool(fnArgs string) string {
