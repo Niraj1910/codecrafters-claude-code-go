@@ -127,8 +127,36 @@ func ExecTool(toolCalls []openai.ChatCompletionMessageToolCallUnion, conversatio
 					},
 				},
 			})
+		case "Write":
+			content := WriteTool(toolFn.Arguments)
+			*conversation = append(*conversation, openai.ChatCompletionMessageParamUnion{
+				OfTool: &openai.ChatCompletionToolMessageParam{
+					ToolCallID: tool.ID,
+					Content: openai.ChatCompletionToolMessageParamContentUnion{
+						OfString: openai.String(content),
+					},
+				},
+			})
 		}
 	}
+}
+
+func WriteTool(fnArgs string) string {
+
+	var args struct {
+		FilePath string `json:"file_path"`
+		Content  string `json:"content"`
+	}
+
+	json.Unmarshal([]byte(fnArgs), &args)
+
+	err := os.WriteFile(args.FilePath, []byte(args.Content), os.FileMode(os.O_TRUNC)|os.FileMode(os.O_WRONLY)|os.FileMode(os.O_RDONLY))
+
+	if err != nil {
+		return fmt.Sprintf("Error writing file: %v", err)
+	}
+
+	return args.Content
 }
 
 func ReadTool(fnArgs string) string {
