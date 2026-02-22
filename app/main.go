@@ -92,6 +92,8 @@ func main() {
 		}
 	}
 
+	fmt.Println("conversation -> ", conversation)
+
 	fmt.Println(conversation[len(conversation)-1].Content)
 }
 
