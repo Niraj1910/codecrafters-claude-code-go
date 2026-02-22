@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/openai/openai-go/v3"
 	"github.com/openai/openai-go/v3/option"
@@ -69,6 +70,24 @@ func main() {
 								},
 							},
 							"required": []string{"file_path"},
+						},
+					}),
+					openai.ChatCompletionFunctionTool(openai.FunctionDefinitionParam{
+						Name:        "Write",
+						Description: openai.String("Write content to a file"),
+						Parameters: openai.FunctionParameters{
+							"type": "object",
+							"properties": map[string]any{
+								"file_path": map[string]any{
+									"type":        "string",
+									"description": "The path to the file to read",
+								},
+								"content": map[string]any{
+									"type":        "string",
+									"description": "The content to write to the file",
+								},
+							},
+							"required": []string{"file_path", "content"},
 						},
 					}),
 				},
@@ -148,9 +167,17 @@ func WriteTool(fnArgs string) string {
 		Content  string `json:"content"`
 	}
 
-	json.Unmarshal([]byte(fnArgs), &args)
+	if err := json.Unmarshal([]byte(fnArgs), &args); err != nil {
+		fmt.Printf("Error parsing arguments: %v", err)
+	}
 
-	err := os.WriteFile(args.FilePath, []byte(args.Content), 0644)
+	dir := filepath.Dir(args.FilePath)
+	if dir != "." {
+		if err := os.MkdirAll(dir, os.FileMode(os.O_WRONLY)|os.FileMode(os.O_RDONLY)|os.FileMode(os.O_TRUNC)); err != nil {
+			fmt.Printf("Error creating directory: %v", err)
+		}
+	}
+	err := os.WriteFile(dir, []byte(args.Content), 0644)
 
 	if err != nil {
 		return fmt.Sprintf("Error writing file: %v", err)
